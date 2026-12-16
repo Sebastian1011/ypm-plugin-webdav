@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const K = {
   desc: "播放 WebDAV 服务器上的音乐（NAS、Nextcloud、OpenList 等）",
   server: "WebDAV 地址",
-  serverHelp: "可以直接写到音乐所在的文件夹，例如 http://192.168.1.2:5005/music。OpenList / AList 填 http://服务器:5244/dav",
+  serverHelp: "可以直接写到音乐所在的文件夹，例如 http://192.168.1.2:5005/music。OpenList / AList 填 http://服务器:5244/dav。使用已保存的地址、用户名和密码点击「测试连接」，也会在后台重新扫描曲库。",
   user: "用户名",
   pass: "密码",
 };
@@ -32,7 +32,7 @@ const L = {
   ],
   "zh-TW": [
     "播放 WebDAV 伺服器上的音樂（NAS、Nextcloud、OpenList 等）", "WebDAV 位址",
-    "可以直接寫到音樂所在的資料夾，例如 http://192.168.1.2:5005/music。OpenList / AList 請填 http://伺服器:5244/dav", "使用者名稱", "密碼",
+    "可以直接寫到音樂所在的資料夾，例如 http://192.168.1.2:5005/music。OpenList / AList 請填 http://伺服器:5244/dav。使用已儲存的位址、使用者名稱和密碼按「測試連線」，也會在背景重新掃描曲庫。", "使用者名稱", "密碼",
     ["找不到專輯", "專輯", "找不到藝人", "藝人", "連不上伺服器", "請在外掛設定裡填寫 WebDAV 位址", "找不到資料夾", "資料夾", "上次掃描：{0}",
      "正在搜尋資料夾… 已找到 {0} 首", "重新打開這個頁面就能看到新找到的歌。", "這個資料夾裡還沒有找到音樂", "正在讀取標籤：{0} / {1}", "最近加入", "重新掃描", "歌曲",
      "這個位址不是 WebDAV 伺服器。OpenList / AList 請在位址後面加上 /dav", "WebDAV 位址格式不對", "伺服器上已經沒有這個檔案了", "上次掃描失敗",
@@ -41,12 +41,12 @@ const L = {
   ],
   en: [
     "Play music from a WebDAV server (NAS, Nextcloud, OpenList and more)", "WebDAV address",
-    "You can point it straight at your music folder, e.g. http://192.168.1.2:5005/music. For OpenList / AList use http://server:5244/dav", "Username", "Password",
+    "You can point it straight at your music folder, e.g. http://192.168.1.2:5005/music. For OpenList / AList use http://server:5244/dav. With the saved address, username and password, Test Connection also rescans the library in the background.", "Username", "Password",
     null,
   ],
   ja: [
     "WebDAV サーバー（NAS、Nextcloud、OpenList など）の音楽を再生", "WebDAV アドレス",
-    "音楽フォルダーまで直接指定できます。例：http://192.168.1.2:5005/music。OpenList / AList は http://サーバー:5244/dav", "ユーザー名", "パスワード",
+    "音楽フォルダーまで直接指定できます。例：http://192.168.1.2:5005/music。OpenList / AList は http://サーバー:5244/dav。保存済みのアドレス、ユーザー名、パスワードで「接続テスト」を押すと、バックグラウンドでライブラリも再スキャンします。", "ユーザー名", "パスワード",
     ["アルバムが見つかりません", "アルバム", "アーティストが見つかりません", "アーティスト", "サーバーに接続できません", "プラグインの設定で WebDAV アドレスを入力してください", "フォルダーが見つかりません", "フォルダー", "最終スキャン：{0}",
      "フォルダーを検索中… {0} 曲見つかりました", "このページを開き直すと新しく見つかった曲が表示されます。", "このフォルダーにはまだ音楽が見つかっていません", "タグを読み込み中：{0} / {1}", "最近追加した項目", "再スキャン", "曲",
      "このアドレスは WebDAV サーバーではありません。OpenList / AList の場合はアドレスの後に /dav を付けてください", "WebDAV アドレスの形式が正しくありません", "このファイルはサーバー上にありません", "前回のスキャンに失敗しました",
@@ -55,7 +55,7 @@ const L = {
   ],
   ko: [
     "WebDAV 서버(NAS, Nextcloud, OpenList 등)의 음악 재생", "WebDAV 주소",
-    "음악 폴더까지 바로 지정할 수 있습니다. 예: http://192.168.1.2:5005/music. OpenList / AList는 http://서버:5244/dav", "사용자 이름", "비밀번호",
+    "음악 폴더까지 바로 지정할 수 있습니다. 예: http://192.168.1.2:5005/music. OpenList / AList는 http://서버:5244/dav. 저장된 주소, 사용자 이름, 비밀번호로 «연결 테스트»를 누르면 백그라운드에서 라이브러리도 다시 스캔합니다.", "사용자 이름", "비밀번호",
     ["앨범을 찾을 수 없습니다", "앨범", "아티스트를 찾을 수 없습니다", "아티스트", "서버에 연결할 수 없습니다", "플러그인 설정에서 WebDAV 주소를 입력하세요", "폴더를 찾을 수 없습니다", "폴더", "마지막 스캔: {0}",
      "폴더 찾는 중… 지금까지 {0}곡", "이 페이지를 다시 열면 새로 찾은 곡이 표시됩니다.", "이 폴더에서 아직 음악을 찾지 못했습니다", "태그 읽는 중: {0} / {1}", "최근 추가됨", "다시 스캔", "노래",
      "이 주소는 WebDAV 서버가 아닙니다. OpenList / AList는 주소 뒤에 /dav를 붙이세요", "WebDAV 주소 형식이 올바르지 않습니다", "서버에 더 이상 이 파일이 없습니다", "마지막 스캔에 실패했습니다",
@@ -64,7 +64,7 @@ const L = {
   ],
   de: [
     "Musik von einem WebDAV-Server abspielen (NAS, Nextcloud, OpenList u. a.)", "WebDAV-Adresse",
-    "Kann direkt auf den Musikordner zeigen, z. B. http://192.168.1.2:5005/music. Für OpenList / AList: http://server:5244/dav", "Benutzername", "Passwort",
+    "Kann direkt auf den Musikordner zeigen, z. B. http://192.168.1.2:5005/music. Für OpenList / AList: http://server:5244/dav. Mit gespeicherter Adresse, Benutzername und Passwort durchsucht „Verbindung testen“ auch die Mediathek im Hintergrund erneut.", "Benutzername", "Passwort",
     ["Album nicht gefunden", "Alben", "Künstler nicht gefunden", "Künstler", "Server nicht erreichbar", "Trage die WebDAV-Adresse in den Plugin-Einstellungen ein", "Ordner nicht gefunden", "Ordner", "Zuletzt durchsucht: {0}",
      "Ordner werden durchsucht … bisher {0} Titel", "Neu gefundene Titel erscheinen, wenn du diese Seite erneut öffnest.", "In diesem Ordner wurde noch keine Musik gefunden", "Tags werden gelesen: {0} / {1}", "Zuletzt hinzugefügt", "Erneut durchsuchen", "Titel",
      "Diese Adresse ist kein WebDAV-Server. Für OpenList oder AList hänge /dav an die Adresse an", "Die WebDAV-Adresse ist ungültig", "Die Datei ist nicht mehr auf dem Server", "Der letzte Scan ist fehlgeschlagen",
@@ -73,7 +73,7 @@ const L = {
   ],
   es: [
     "Reproduce música de un servidor WebDAV (NAS, Nextcloud, OpenList y más)", "Dirección WebDAV",
-    "Puede apuntar directamente a tu carpeta de música, p. ej. http://192.168.1.2:5005/music. Para OpenList / AList usa http://servidor:5244/dav", "Usuario", "Contraseña",
+    "Puede apuntar directamente a tu carpeta de música, p. ej. http://192.168.1.2:5005/music. Para OpenList / AList usa http://servidor:5244/dav. Con la dirección, el usuario y la contraseña guardados, «Probar conexión» también vuelve a escanear la biblioteca en segundo plano.", "Usuario", "Contraseña",
     ["Álbum no encontrado", "Álbumes", "Artista no encontrado", "Artistas", "No se puede conectar con el servidor", "Escribe la dirección WebDAV en los ajustes del plugin", "Carpeta no encontrada", "Carpetas", "Último escaneo: {0}",
      "Buscando en las carpetas… {0} canciones hasta ahora", "Las canciones nuevas aparecen al volver a abrir esta página.", "Aún no se ha encontrado música en esta carpeta", "Leyendo etiquetas: {0} / {1}", "Añadidas recientemente", "Volver a escanear", "Canciones",
      "Esta dirección no es un servidor WebDAV. Para OpenList o AList, añade /dav al final de la dirección", "La dirección WebDAV no es válida", "El archivo ya no está en el servidor", "El último escaneo falló",
@@ -82,7 +82,7 @@ const L = {
   ],
   fr: [
     "Écouter la musique d'un serveur WebDAV (NAS, Nextcloud, OpenList…)", "Adresse WebDAV",
-    "Peut pointer directement vers votre dossier de musique, par ex. http://192.168.1.2:5005/music. Pour OpenList / AList : http://serveur:5244/dav", "Nom d'utilisateur", "Mot de passe",
+    "Peut pointer directement vers votre dossier de musique, par ex. http://192.168.1.2:5005/music. Pour OpenList / AList : http://serveur:5244/dav. Avec l’adresse, le nom d’utilisateur et le mot de passe enregistrés, « Tester la connexion » relance aussi l’analyse de la bibliothèque en arrière-plan.", "Nom d'utilisateur", "Mot de passe",
     ["Album introuvable", "Albums", "Artiste introuvable", "Artistes", "Impossible de joindre le serveur", "Indiquez l'adresse WebDAV dans les réglages du plugin", "Dossier introuvable", "Dossiers", "Dernière analyse : {0}",
      "Parcours des dossiers… {0} titres pour l'instant", "Les nouveaux titres apparaissent quand vous rouvrez cette page.", "Aucune musique trouvée dans ce dossier pour l'instant", "Lecture des tags : {0} / {1}", "Ajoutés récemment", "Analyser à nouveau", "Titres",
      "Cette adresse n'est pas un serveur WebDAV. Pour OpenList ou AList, ajoutez /dav à la fin de l'adresse", "L'adresse WebDAV n'est pas valide", "Le fichier n'est plus sur le serveur", "La dernière analyse a échoué",
@@ -91,7 +91,7 @@ const L = {
   ],
   ru: [
     "Музыка с WebDAV-сервера (NAS, Nextcloud, OpenList и др.)", "Адрес WebDAV",
-    "Можно указать сразу папку с музыкой, например http://192.168.1.2:5005/music. Для OpenList / AList: http://сервер:5244/dav", "Имя пользователя", "Пароль",
+    "Можно указать сразу папку с музыкой, например http://192.168.1.2:5005/music. Для OpenList / AList: http://сервер:5244/dav. С сохранёнными адресом, именем и паролем кнопка «Проверить подключение» также запускает фоновое сканирование медиатеки.", "Имя пользователя", "Пароль",
     ["Альбом не найден", "Альбомы", "Исполнитель не найден", "Исполнители", "Не удаётся подключиться к серверу", "Укажите адрес WebDAV в настройках плагина", "Папка не найдена", "Папки", "Последнее сканирование: {0}",
      "Просмотр папок… найдено {0} треков", "Новые треки появятся, когда вы снова откроете эту страницу.", "В этой папке пока не найдено музыки", "Чтение тегов: {0} / {1}", "Недавно добавленные", "Сканировать заново", "Треки",
      "По этому адресу нет WebDAV-сервера. Для OpenList или AList добавьте /dav в конец адреса", "Неверный адрес WebDAV", "Этого файла больше нет на сервере", "Последнее сканирование не удалось",
@@ -102,6 +102,52 @@ const L = {
 
 // Strings added later, by language.
 const X = {
+  "Rescan library": {
+    "zh-CN": "重新扫描曲库", "zh-TW": "重新掃描曲庫", ja: "ライブラリを再スキャン", ko: "라이브러리 다시 스캔",
+    de: "Mediathek erneut durchsuchen", es: "Volver a escanear la biblioteca", fr: "Analyser à nouveau la bibliothèque", ru: "Сканировать медиатеку заново",
+  },
+  "A scan is already in progress.": {
+    "zh-CN": "正在扫描曲库。", "zh-TW": "正在掃描曲庫。", ja: "すでにスキャン中です。", ko: "이미 스캔 중입니다.",
+    de: "Die Suche läuft bereits.", es: "Ya hay un escaneo en curso.", fr: "Une analyse est déjà en cours.", ru: "Сканирование уже идёт.",
+  },
+  "Playlist not found": {
+    "zh-CN": "歌单不存在", "zh-TW": "歌單不存在", ja: "プレイリストが見つかりません", ko: "재생목록을 찾을 수 없습니다",
+    de: "Wiedergabeliste nicht gefunden", es: "Lista no encontrada", fr: "Playlist introuvable", ru: "Плейлист не найден",
+  },
+  "Playlist already exists": {
+    "zh-CN": "已存在同名歌单", "zh-TW": "已有同名歌單", ja: "同名のプレイリストがあります", ko: "같은 이름의 재생목록이 이미 있습니다",
+    de: "Wiedergabeliste existiert bereits", es: "La lista ya existe", fr: "Cette playlist existe déjà", ru: "Плейлист уже существует",
+  },
+  "Invalid playlist name": {
+    "zh-CN": "歌单名称无效", "zh-TW": "歌單名稱無效", ja: "プレイリスト名が無効です", ko: "잘못된 재생목록 이름입니다",
+    de: "Ungültiger Name für die Wiedergabeliste", es: "Nombre de lista no válido", fr: "Nom de playlist incorrect", ru: "Недопустимое имя плейлиста",
+  },
+  "Can't safely edit this playlist": {
+    "zh-CN": "无法无损保存该歌单，仅支持读取", "zh-TW": "無法完整保留歌單內容，僅供讀取", ja: "元の形式を維持できないため読み取り専用です", ko: "원본을 보존할 수 없어 읽기 전용입니다",
+    de: "Diese Wiedergabeliste lässt sich nicht verlustfrei bearbeiten", es: "No se puede editar esta lista sin perder datos", fr: "Impossible de modifier cette playlist sans perte de données", ru: "Нельзя изменить этот плейлист без потери данных",
+  },
+  "Can't create the Playlists folder": {
+    "zh-CN": "无法创建 Playlists 文件夹", "zh-TW": "無法建立 Playlists 資料夾", ja: "Playlists フォルダーを作成できません", ko: "Playlists 폴더를 만들 수 없습니다",
+    de: "Ordner Playlists kann nicht erstellt werden", es: "No se puede crear la carpeta Playlists", fr: "Impossible de créer le dossier Playlists", ru: "Не удалось создать папку Playlists",
+  },
+  "Can't save the playlist": {
+    "zh-CN": "无法保存歌单", "zh-TW": "無法儲存歌單", ja: "プレイリストを保存できません", ko: "재생목록을 저장할 수 없습니다",
+    de: "Wiedergabeliste kann nicht gespeichert werden", es: "No se puede guardar la lista", fr: "Impossible d’enregistrer la playlist", ru: "Не удалось сохранить плейлист",
+  },
+  "The playlist changed. Rescan the library and reopen the playlist before editing.": {
+    "zh-CN": "歌单已变化，请重新扫描曲库并重新打开歌单后再编辑。", "zh-TW": "歌單已變更，請重新掃描曲庫並重新開啟歌單後再編輯。",
+    ja: "プレイリストが変更されました。編集前に再スキャンして開き直してください。", ko: "재생목록이 변경되었습니다. 다시 스캔하고 재생목록을 다시 열어 주세요.",
+    de: "Die Wiedergabeliste wurde geändert. Bitte erneut scannen und die Liste vor dem Bearbeiten neu öffnen.", es: "La lista ha cambiado. Vuelve a escanear y ábrela de nuevo antes de editarla.",
+    fr: "La playlist a changé. Relancez l’analyse et rouvrez-la avant de la modifier.", ru: "Плейлист изменился. Повторите сканирование и заново откройте плейлист перед правкой.",
+  },
+  "Remove all {0} occurrences from this playlist?": {
+    "zh-CN": "要从此歌单移除全部 {0} 处重复曲目吗？", "zh-TW": "要從此歌單移除全部 {0} 處重複曲目嗎？", ja: "このプレイリストから該当する {0} 件をすべて削除しますか？", ko: "이 재생목록에서 해당 항목 {0}개를 모두 삭제할까요?",
+    de: "Alle {0} Vorkommen aus dieser Wiedergabeliste entfernen?", es: "¿Quitar las {0} apariciones de esta lista?", fr: "Retirer les {0} occurrences de cette playlist ?", ru: "Удалить все вхождения из плейлиста ({0})?",
+  },
+  "Removal cancelled": {
+    "zh-CN": "已取消移除", "zh-TW": "已取消移除", ja: "削除をキャンセルしました", ko: "삭제를 취소했습니다",
+    de: "Entfernen abgebrochen", es: "Eliminación cancelada", fr: "Suppression annulée", ru: "Удаление отменено",
+  },
   "Scanning the library again in the background.": {
     "zh-CN": "已在后台重新扫描曲库。", "zh-TW": "已在背景重新掃描曲庫。", ja: "バックグラウンドでライブラリを再スキャンしています。",
     ko: "백그라운드에서 라이브러리를 다시 스캔하고 있습니다.", de: "Die Bibliothek wird im Hintergrund erneut durchsucht.",
@@ -132,7 +178,7 @@ const X = {
 };
 
 // Strings no code uses any more (the old home and Discover pages) aren't shipped.
-const src = ["index.js", "dav.js", "tags.js", "util.js", "plugin.json"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
+const src = ["index.js", "dav.js", "playlists.js", "tags.js", "util.js", "plugin.json"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
 const used = (k) => src.includes(JSON.stringify(k).slice(1, -1));
 
 for (const [lang, v] of Object.entries(L)) {

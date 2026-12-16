@@ -18,6 +18,7 @@ export function makeHost(settings, dataDir = mkdtempSync(join(tmpdir(), "ypm-web
     dataDir,
     storage: { get: (k) => store[k] ?? null, set: (k, v) => (store[k] = v), remove: (k) => delete store[k] },
     setting: (k) => settings[k] ?? "",
+    cache: { invalidate() {} },
     language: () => "en",
     t: (s) => s,
     crypto: { md5: (s) => createHash("md5").update(s).digest("hex") },

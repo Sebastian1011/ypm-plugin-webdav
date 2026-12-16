@@ -11,7 +11,8 @@
 // "302 redirect" WebDAV policy for cloud drives) can still be played, but the
 // plugin may not read them, so they are named after their path.
 
-import { config, list, locate, readFile, Reader, Redirected } from "./dav.js";
+import { config, list, locate, readFile, Reader, Redirected, conflict, createFolder, putPlaylist, readDocument, strongTag } from "./dav.js";
+import { parsePlaylist, playlistLimit, playlistPaths, playlistTypes, rewrite } from "./playlists.js";
 import { readTags, decodeText } from "./tags.js";
 
 const t = (s) => host.t(s);
@@ -22,7 +23,7 @@ import { audioTypes, coverNames, coverExts, skipDirs, fold, extOf, dirOf, baseOf
 // ── The index ──
 //
 // Saved as files/index.json:
-//   { sig, scanned, files: { path: Entry }, covers: { key: { m, url } } }
+//   { sig, scanned, files: { path: Entry }, covers: { key: { m, url } }, playlists: { path: { refs, fixed, hash, etag, s, m } } }
 // Entry: { s: size, m: modified, t: title, a: [artists], al: album, aa: album
 //          artist, y: year, d: disc, n: number, ms: duration, l: has .lrc,
 //          tr: has .trans.lrc, r: tags read (1) / redirected (2) / failed (3),
@@ -44,6 +45,7 @@ function load(c) {
   if (idx && idx.sig === sig) return idx;
   idx = null;
   view = null;
+  displayedOrders.clear();
   try {
     const text = host.files.readText("index.json");
     const j = text ? JSON.parse(text) : null;
@@ -52,6 +54,7 @@ function load(c) {
     else if (j?.covers) for (const c of Object.values(j.covers)) if (c.file) host.files.remove(c.file);
   } catch {}
   if (!idx) idx = { sig, scanned: 0, files: {}, covers: {} };
+  idx.playlists ??= {};
   return idx;
 }
 
@@ -122,7 +125,20 @@ function build() {
     ts.sort((a, b) => (a.e.d || 0) - (b.e.d || 0) || (a.e.n || 0) - (b.e.n || 0) || (a.path < b.path ? -1 : 1));
   }
   const artists = [...artistNames].map(([id, name]) => ({ id, name })).sort((a, b) => (fold(a.name) < fold(b.name) ? -1 : 1));
-  view = { byPath, byAlbum, byArtist, artists, tracks, albumCover };
+  const byPlaylist = new Map(), playlists = [];
+  for (const path of Object.keys(idx.playlists).sort()) {
+    const entry = idx.playlists[path];
+    const id = playlistId(idx, path);
+    const songs = playlistPaths(entry, byPath).filter(Boolean).map((p) => byPath.get(p));
+    const summary = {
+      id, name: stem(baseOf(path)), mine: true, fixed: entry.fixed,
+      trackCount: songs.length, imageUrl: songs.length ? coverOf(songs[0].path, songs[0].e) : "",
+      description: entry.fixed ? t("Can't safely edit this playlist") : "",
+    };
+    playlists.push(summary);
+    byPlaylist.set(id, { path, summary, songs });
+  }
+  view = { byPath, byAlbum, byArtist, artists, tracks, albumCover, playlists, byPlaylist };
   return view;
 }
 
@@ -183,7 +199,7 @@ let startedThisRun = false;
 function startScan(c, manual = false) {
   if (scan && scan.ix === idx) return scan.promise;
   startedThisRun = true;
-  const s = { ix: idx, listed: false, done: 0, total: 0, found: 0, manual };
+  const s = { ix: idx, listed: false, done: 0, total: 0, found: 0, manual, written: new Set() };
   scan = s;
   s.promise = runScan(c, s)
     .then(() => {
@@ -249,7 +265,7 @@ async function runScan(c, s) {
   alive(s);
   const old = ix.files;
   const files = {};
-  const todo = [];
+  const todo = [], lists = [];
   const covers = {}; // dir → image entry
   for (const [d, items] of dirs) {
     const names = new Set(items.filter((e) => !e.dir).map((e) => e.name.toLowerCase()));
@@ -261,7 +277,9 @@ async function runScan(c, s) {
         // Prefer "cover", then "folder", … in the order of coverNames.
         if (!prev || coverNames.indexOf(stem(e.name).toLowerCase()) < coverNames.indexOf(stem(prev.name).toLowerCase())) covers[d] = e;
       }
-      if (!audioTypes[ext] || e.name.startsWith("._")) continue;
+      if (e.name.startsWith("._")) continue;
+      if (playlistTypes.includes(ext)) lists.push(e);
+      if (!audioTypes[ext]) continue;
       const base = stem(e.name).toLowerCase();
       const was = old[e.path];
       const lrc = names.has(`${base}.lrc`) ? 1 : 0, tr = names.has(`${base}.trans.lrc`) ? 1 : 0;
@@ -278,8 +296,10 @@ async function runScan(c, s) {
     for (const p in old) if (p.startsWith(`${d}/`) && !files[p]) files[p] = old[p];
   }
   ix.files = files;
+  view = null;
   s.listed = true;
   s.total = todo.length;
+  await scanPlaylists(c, s, lists, failed);
 
   // 3. Folder covers.
   await pool(Object.entries(covers), 4, async ([d, img]) => {
@@ -347,6 +367,37 @@ async function runScan(c, s) {
   for (const key of Object.keys(ix.covers)) if (key.startsWith("tag:") && !used.has(key)) removeCover(ix, key);
   ix.scanned = Date.now();
   save(ix);
+  host.cache.invalidate(["library", "playlist"]);
+}
+
+async function scanPlaylists(c, s, lists, failed) {
+  const old = s.ix.playlists, next = {};
+  for (const path in old) if (failed.some((d) => path.startsWith(`${d}/`))) next[path] = old[path];
+  await pool(lists, 4, async ({ path, size, modified, etag }) => {
+    alive(s);
+    const prev = old[path];
+    const same = etag ? etag === prev?.etag : modified && modified === prev?.m;
+    if (same && size === prev.s && !prev.retry) {
+      next[path] = prev;
+      return;
+    }
+    try {
+      if (size > playlistLimit) throw new Error("playlist too large");
+      const r = await readDocument(c, path, playlistLimit);
+      const { entry } = parsePlaylist(c, path, r.bytes);
+      if (r.redirected) entry.fixed = true;
+      next[path] = { ...entry, s: r.bytes.length, m: modified, etag: r.etag || etag };
+    } catch (e) {
+      if (e.code === "setup") throw e;
+      if (prev) next[path] = { ...prev, retry: true };
+      console.warn(`playlist ${path}: ${e.message || e}`);
+    }
+  });
+  alive(s);
+  // A create or edit may have completed after the directory listing.
+  for (const path of s.written) next[path] = old[path];
+  s.ix.playlists = next;
+  view = null;
 }
 
 // No tags: "Artist/Album/01 Title.mp3" gives the album, and the artist when
@@ -436,8 +487,7 @@ export async function account() {
 // Settings → Test Connection, with the values not saved yet. Lists the
 // folder and counts what's in it, so a wrong folder is easy to spot.
 //
-// The plugin has no pages of its own, so this is also where a rescan starts:
-// when the tested values are the saved ones, scan again, retrying files that
+// Testing the saved settings also starts a manual scan, retrying files that
 // were redirected before (the user may have just changed OpenList's policy).
 export async function testConnection({ settings = {} } = {}) {
   const c = config(settings);
@@ -465,6 +515,19 @@ export async function testConnection({ settings = {} } = {}) {
 }
 
 
+export function trackMenu() {
+  return [{ id: "rescan", title: t("Rescan library") }];
+}
+
+export function menuAction({ id }) {
+  if (id !== "rescan") return {};
+  const c = config();
+  load(c);
+  if (scan?.ix === idx) return { toast: t("A scan is already in progress.") };
+  startScan(c, true);
+  return { toast: t("Scanning the library again in the background.") };
+}
+
 // ── Search and the library ──
 
 const pageSize = 50;
@@ -483,6 +546,10 @@ export async function search({ query, kind = "tracks", offset = 0 }) {
   if (kind === "albums") {
     const p = page(albumsOf(v.tracks.filter((x) => x.aid && (hit(x.e.al) || hit(x.aa))), v));
     return { albums: p.items, more: p.more };
+  }
+  if (kind === "playlists") {
+    const p = page(v.playlists.filter((x) => hit(x.name)));
+    return { playlists: p.items, more: p.more };
   }
   if (kind === "artists") {
     const p = page(v.artists.filter((a) => hit(a.name)));
@@ -503,6 +570,10 @@ export async function library({ kind, offset = 0 }) {
   if (kind === "albums") {
     const p = page(albumsOf(v.tracks, v));
     return { albums: p.items, more: p.more };
+  }
+  if (kind === "playlists") {
+    const p = page(v.playlists);
+    return { playlists: p.items, more: p.more };
   }
   if (kind === "artists") {
     const p = page(v.artists);
@@ -525,6 +596,117 @@ export async function artist({ id }) {
   const name = v.artists.find((a) => a.id === id)?.name || "";
   const albums = albumsOf(ts, v).sort((a, b) => (b.released || "").localeCompare(a.released || ""));
   return { artist: { id, name, imageUrl: albums[0]?.imageUrl || "" }, tracks: ts.map((x) => trackOf(x, v)), albums, related: [] };
+}
+
+// ── Playlists ──
+
+const playlistId = (ix, path) => `pl:${host.crypto.md5(`${ix.sig}\n${path}`)}`;
+const writing = new Set();
+// movePlaylistTrack receives positions, not track ids. A background rescan
+// can change what they refer to while the original page is still open.
+const displayedOrders = new Map();
+const orderOf = (songs) => host.crypto.md5(JSON.stringify(songs.map((x) => x.path)));
+
+export async function playlists() {
+  return (await ready()).playlists;
+}
+
+export async function playlist({ id }) {
+  const v = await ready();
+  const item = v.byPlaylist.get(id);
+  if (!item) throw new Error(t("Playlist not found"));
+  displayedOrders.set(id, orderOf(item.songs));
+  return { ...item.summary, tracks: item.songs.map((x) => trackOf(x, v)) };
+}
+
+function checkSource(c, ix) {
+  const current = config();
+  if (idx !== ix || signature(current) !== ix.sig || current.auth !== c.auth) throw conflict();
+}
+
+async function writePlaylist(c, ix, path, { bytes, entry }, etag) {
+  checkSource(c, ix);
+  const version = await putPlaylist(c, path, bytes, etag);
+  checkSource(c, ix);
+  ix.playlists[path] = { ...entry, etag: version, s: bytes.length };
+  if (scan?.ix === ix) scan.written.add(path);
+  save(ix);
+  host.cache.invalidate(["library", "playlist"]);
+}
+
+export async function createPlaylist({ name }) {
+  name = name.trim();
+  if (!name || name.startsWith(".") || /[\\/:*?"<>|\x00-\x1f\x7f]/.test(name)) throw new Error(t("Invalid playlist name"));
+  const c = config(), ix = load(c);
+  const path = `/Playlists/${name}.m3u8`, id = playlistId(ix, path);
+  if (writing.has(id) || ix.playlists[path]) throw new Error(t("Playlist already exists"));
+  writing.add(id);
+  try {
+    const folder = (await list(c, "/")).find((e) => e.path === "/Playlists");
+    if (!folder) {
+      checkSource(c, ix);
+      await createFolder(c);
+    } else if (!folder.dir || (await list(c, folder.path)).some((e) => e.path === path)) {
+      throw new Error(t("Playlist already exists"));
+    }
+    const bytes = new TextEncoder().encode("#EXTM3U\n");
+    const { entry } = parsePlaylist(c, path, bytes);
+    await writePlaylist(c, ix, path, { bytes, entry }, null);
+    return build().byPlaylist.get(id).summary;
+  } finally {
+    writing.delete(id);
+  }
+}
+
+async function editPlaylist(id, change) {
+  const c = config(), ix = load(c), v = build();
+  const item = v.byPlaylist.get(id);
+  if (!item) throw new Error(t("Playlist not found"));
+  const { path, songs } = item, prev = ix.playlists[path];
+  if (prev.fixed) throw new Error(t("Can't safely edit this playlist"));
+  if (writing.has(id)) throw conflict();
+  const stalePage = displayedOrders.has(id) && displayedOrders.get(id) !== orderOf(songs);
+  if (!change.add && stalePage) throw conflict();
+  writing.add(id);
+  try {
+    if (change.add && !change.add.every((p) => v.byPath.has(p))) throw conflict();
+    if (change.remove) {
+      const matches = songs.filter((x) => change.remove.includes(x.path));
+      const unique = new Set(matches.map((x) => x.path));
+      if (unique.size !== new Set(change.remove).size) throw conflict();
+      if (matches.length > unique.size) {
+        const ok = await host.ui.dialog({ title: fmt("Remove all {0} occurrences from this playlist?", matches.length), danger: true });
+        if (!ok) throw new Error(t("Removal cancelled"));
+      }
+    }
+    checkSource(c, ix);
+    // On conflict or an uncertain write, the next scan must not reuse a file
+    // just because its size and coarse modification time stayed the same.
+    prev.retry = true;
+    const r = await readDocument(c, path, playlistLimit);
+    const doc = parsePlaylist(c, path, r.bytes);
+    if (r.redirected || doc.entry.hash !== prev.hash || ix.playlists[path]?.hash !== prev.hash) throw conflict();
+    if (strongTag(prev.etag) && r.etag && r.etag !== prev.etag) throw conflict();
+    const newSongs = build().byPlaylist.get(id)?.songs;
+    if (!newSongs || songs.length !== newSongs.length || songs.some((x, i) => x.path !== newSongs[i].path)) throw conflict();
+    const updated = rewrite(c, path, doc, v.byPath, change);
+    await writePlaylist(c, ix, path, updated, r.etag || prev.etag || "");
+    if (displayedOrders.has(id) && !stalePage) displayedOrders.set(id, orderOf(build().byPlaylist.get(id).songs));
+  } finally {
+    writing.delete(id);
+  }
+}
+
+export async function addToPlaylist({ id, trackIds }) {
+  await editPlaylist(id, { add: trackIds });
+}
+
+export async function removeFromPlaylist({ id, trackIds }) {
+  await editPlaylist(id, { remove: trackIds });
+}
+
+export async function movePlaylistTrack({ id, from, to }) {
+  await editPlaylist(id, { from, to });
 }
 
 // ── Listening ──

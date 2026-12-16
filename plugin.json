@@ -16,7 +16,7 @@
     {
       "key": "server",
       "label": "WebDAV 地址",
-      "help": "可以直接写到音乐所在的文件夹，例如 http://192.168.1.2:5005/music。OpenList / AList 填 http://服务器:5244/dav"
+      "help": "可以直接写到音乐所在的文件夹，例如 http://192.168.1.2:5005/music。OpenList / AList 填 http://服务器:5244/dav。使用已保存的地址、用户名和密码点击「测试连接」，也会在后台重新扫描曲库。"
     },
     { "key": "username", "label": "用户名" },
     { "key": "password", "label": "密码", "type": "password" }

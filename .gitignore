@@ -1,3 +1,5 @@
 node_modules/
 .DS_Store
 coverage/
+docs/features/*/plan.md
+docs/features/*/evidence.md

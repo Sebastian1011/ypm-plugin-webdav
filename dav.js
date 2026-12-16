@@ -49,7 +49,7 @@ function basic(user, pass) {
   return `Basic ${btoa(s)}`;
 }
 
-function decodePath(p) {
+export function decodePath(p) {
   return p
     .split("/")
     .map((x) => {
@@ -113,7 +113,7 @@ async function request(c, path, init = {}) {
     throw new Error(`${t("Can't reach the server")}: ${e.message || e}`);
   }
   checkAuth(c, res);
-  if (res.status === 403) throw fail("setup", t("This account isn't allowed to read that folder over WebDAV"));
+  if (res.status === 403 && !["PUT", "MKCOL"].includes(init.method)) throw fail("setup", t("This account isn't allowed to read that folder over WebDAV"));
   return res;
 }
 
@@ -146,7 +146,7 @@ export async function list(c, path, depth = 1) {
 }
 
 const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-function unescapeXml(s) {
+export function unescapeXml(s) {
   return s
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) =>
@@ -172,7 +172,8 @@ export function parseMultistatus(xml, c) {
       continue;
     }
     let path = decodePath(pathname);
-    if (!path.startsWith(c.basePath)) continue;
+    if (path !== c.basePath && !path.startsWith(c.basePath + "/")) continue;
+    if (/(?:^|\/)\.{1,2}(?:\/|$)|[\\\x00-\x1f]/.test(path)) continue;
     path = path.slice(c.basePath.length).replace(/\/+$/, "") || "/";
     if (!path.startsWith("/")) path = `/${path}`;
     // Only the properties the server found (status 200).
@@ -190,6 +191,7 @@ export function parseMultistatus(xml, c) {
       name,
       dir,
       size: Number(element(props, "getcontentlength")) || 0,
+      etag: unescapeXml(element(props, "getetag") || "").trim(),
       modified: unescapeXml(element(props, "getlastmodified") || element(props, "getetag") || "").trim(),
     });
   }
@@ -235,6 +237,37 @@ export async function readFile(c, path, limit = 16 << 20) {
   return r.bytes;
 }
 
+// Unlike a cover or lyrics, this document can be written back. Only accept a
+// complete representation, and keep its validator tied to these exact bytes.
+export async function readDocument(c, path, limit) {
+  const r = await ranged(c, path, null);
+  if (!r.whole || r.bytes.length > limit) throw new Error("incomplete or oversized file");
+  return r;
+}
+
+export function conflict() {
+  return new Error(t("The playlist changed. Rescan the library and reopen the playlist before editing."));
+}
+
+export const strongTag = (s) => /^"[^"\x00-\x20\x7f]*"$/.test(s) ? s : "";
+
+export async function createFolder(c) {
+  const res = await request(c, "/Playlists/", { method: "MKCOL", redirect: "manual" });
+  if (res.status !== 201) throw new Error(`${t("Can't create the Playlists folder")} (HTTP ${res.status})`);
+}
+
+// null means a new document. An existing one without a strong ETag has
+// already been checked against its last known content just before this call.
+export async function putPlaylist(c, path, bytes, etag) {
+  const headers = { "Content-Type": "application/octet-stream" };
+  if (etag === null) headers["If-None-Match"] = "*";
+  else if (strongTag(etag)) headers["If-Match"] = etag;
+  const res = await request(c, path, { method: "PUT", headers, body: bytes, redirect: "manual", timeout: 20000 });
+  if (res.status === 412) throw conflict();
+  if (![200, 201, 204].includes(res.status)) throw new Error(`${t("Can't save the playlist")} (HTTP ${res.status})`);
+  return res.headers.get("etag") || "";
+}
+
 // GET with an optional Range [start, end] (inclusive). Returns { bytes, whole }:
 // whole is true when the server sent the entire file instead of the range.
 export async function ranged(c, path, range) {
@@ -261,7 +294,7 @@ export async function ranged(c, path, range) {
     if (res.status === 416) return { bytes: new Uint8Array(0), whole: false };
     if (!res.ok) throw new Error(`GET ${path}: HTTP ${res.status}`);
     const bytes = new Uint8Array(await res.arrayBuffer());
-    return { bytes, whole: res.status === 200 };
+    return { bytes, whole: res.status === 200, etag: res.headers.get("etag") || "", redirected: i !== 0 };
   }
   throw new Error(`GET ${path}: too many redirects`);
 }

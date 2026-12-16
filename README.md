@@ -28,10 +28,21 @@ Official WebDAV music source plugin for [YesPlayMusic](https://github.com/qier22
 - Reads only the tags, with Range requests, never whole songs; later scans only read new and changed files
 - Album covers from `cover.jpg`, `folder.jpg` etc. or embedded in the tags, saved locally so images never need the password
 - Lyrics from a matching `.lrc` (and `.trans.lrc` translation, UTF-8 or GBK), or timed lyrics embedded in the tags
-- Library, search, album and artist pages
-- "Test Connection" in the settings counts the folders and songs at the address; with the saved address and account it also scans again in the background
-- Scans once per app start (and again when the last scan is over an hour old)
+- Library, search, album, artist and playlist pages
 - Skips folders starting with `.` and Synology's `@eaDir`, `#recycle` and the like
+
+### Playlists
+
+Open `.m3u`, `.m3u8`, `.pls` and `.xspf` files (up to 2 MiB) in **Library → Playlists** or search by filename. Playlists preserve order and duplicates. Only indexed tracks play; the plugin never fetches external links from a playlist. For a library at `https://nas/dav/music`, entries `../Album/Song.flac`, `/Album/Song.flac` and `https://nas/dav/music/Album/Song.flac` in `Playlists/Commute.m3u8` all refer to the same track. Paths must match exactly; the plugin doesn't guess drive or NAS prefixes.
+
+- Right-click a WebDAV track → **Add to playlist** to create `Playlists/Name.m3u8` or add it to an existing playlist. The plugin creates the folder if needed and won't overwrite a namesake. Creating and adding the first song are separate operations; a failed addition can leave an empty playlist.
+- Remove tracks or drag to reorder on the playlist page. Removing a repeated song asks before removing all occurrences. This never deletes audio files. Editing requires WebDAV write access; scanning, testing the connection and playback don't write to the server.
+- Edits keep the original format, unmatched entries and metadata. Files that can't be safely rewritten (e.g. non-UTF-8, HLS or unsupported extensions) are read-only. The plugin rereads before editing and uses conditional writes with strong ETags. Without one, content comparison cannot prevent a concurrent edit between the check and the write. On conflict, rescan and reopen the playlist before editing.
+
+### Refreshing the library
+
+- **Manually:** Right-click any WebDAV track → **Rescan library**. Even with an empty library, **Test Connection** in plugin settings counts the folders and songs at the address and starts a background scan if the address, username and password match the saved values. Reopen the library or playlist after scanning.
+- **Automatically:** The first account or library access after startup starts a scan. Once the last scan is over an hour old, the next access triggers another scan. This isn't a timer or a server push subscription.
 
 ## Development
 
