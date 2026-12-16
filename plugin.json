@@ -19,6 +19,11 @@
       "help": "可以直接写到音乐所在的文件夹，例如 http://192.168.1.2:5005/music。OpenList / AList 填 http://服务器:5244/dav。使用已保存的地址、用户名和密码点击「测试连接」，也会在后台重新扫描曲库。"
     },
     { "key": "username", "label": "用户名" },
-    { "key": "password", "label": "密码", "type": "password" }
+    { "key": "password", "label": "密码", "type": "password" },
+    {
+      "key": "playlistFolder",
+      "label": "歌单保存目录",
+      "help": "相对于 WebDAV 地址，仅用于新建歌单。默认 /Playlists。若根目录不可写，可填 /music/Playlists。父目录必须已存在。"
+    }
   ]
 }

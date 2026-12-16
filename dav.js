@@ -39,7 +39,8 @@ export function config(settings = null) {
   const base = u.origin + encodePath(basePath);
   const user = get("username");
   const pass = get("password");
-  return { base, origin: u.origin, basePath, user, auth: user || pass ? basic(user, pass) : "", trial: !!settings };
+  const playlistFolder = get("playlistFolder").trim() || "/Playlists";
+  return { base, origin: u.origin, basePath, user, auth: user || pass ? basic(user, pass) : "", trial: !!settings, playlistFolder };
 }
 
 function basic(user, pass) {
@@ -101,13 +102,25 @@ function checkAuth(c, res) {
   throw error;
 }
 
+// The host implements AbortSignal.timeout with a timer that survives a fast
+// response. Release it ourselves instead of exhausting the 1,000-timer limit.
+async function timedFetch(url, { timeout = 45000, ...init }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function request(c, path, init = {}) {
   guard(c);
   const headers = { ...(init.headers || {}) };
   if (c.auth) headers.Authorization = c.auth;
   let res;
   try {
-    res = await fetch(urlOf(c, path), { ...init, headers, signal: AbortSignal.timeout(init.timeout || 45000) });
+    res = await timedFetch(urlOf(c, path), { ...init, headers });
   } catch (e) {
     if (e.code) throw e;
     throw new Error(`${t("Can't reach the server")}: ${e.message || e}`);
@@ -122,14 +135,18 @@ const propfindBody =
   "<d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/>" +
   "</d:prop></d:propfind>";
 
-// Lists a folder: [{ path, name, dir, size, modified }], without the folder itself.
-export async function list(c, path, depth = 1) {
-  const dirPath = path.endsWith("/") ? path : `${path}/`;
-  const res = await request(c, dirPath, {
+function propfind(c, dirPath, depth) {
+  return request(c, dirPath, {
     method: "PROPFIND",
     headers: { Depth: String(depth), "Content-Type": "application/xml; charset=utf-8" },
     body: propfindBody,
   });
+}
+
+// Lists a folder: [{ path, name, dir, size, modified }], without the folder itself.
+export async function list(c, path, depth = 1) {
+  const dirPath = path.endsWith("/") ? path : `${path}/`;
+  const res = await propfind(c, dirPath, depth);
   if (res.status === 404) {
     if (path === "/") throw fail("setup", t("The WebDAV address points to a folder that doesn't exist"));
     throw new Error(`${t("Folder not found")}: ${path}`);
@@ -207,10 +224,10 @@ export async function locate(c, path) {
   for (let i = 0; i < 5; i++) {
     let res;
     try {
-      res = await fetch(target, {
+      res = await timedFetch(target, {
         headers: { Authorization: c.auth, Range: "bytes=0-0" },
         redirect: "manual",
-        signal: AbortSignal.timeout(20000),
+        timeout: 20000,
       });
     } catch (e) {
       throw new Error(`${t("Can't reach the server")}: ${e.message || e}`);
@@ -251,9 +268,19 @@ export function conflict() {
 
 export const strongTag = (s) => /^"[^"\x00-\x20\x7f]*"$/.test(s) ? s : "";
 
-export async function createFolder(c) {
-  const res = await request(c, "/Playlists/", { method: "MKCOL", redirect: "manual" });
-  if (res.status !== 201) throw new Error(`${t("Can't create the Playlists folder")} (HTTP ${res.status})`);
+export async function createFolder(c, path) {
+  const res = await request(c, `${path}/`, { method: "MKCOL", redirect: "manual" });
+  if (res.status === 201) return [];
+  // 405 can mean the collection already exists, or that MKCOL isn't allowed.
+  // Only accept the former, including a listing to check for duplicate names.
+  if (res.status === 405) {
+    const probe = await propfind(c, `${path}/`, 1);
+    if (probe.status === 207) {
+      const entries = parseMultistatus(await probe.text(), c);
+      if (entries.some((e) => e.path === path && e.dir)) return entries;
+    }
+  }
+  throw new Error(`${t("Can't create the playlist folder")}: ${path} (HTTP ${res.status})`);
 }
 
 // null means a new document. An existing one without a strong ETag has
@@ -279,7 +306,7 @@ export async function ranged(c, path, range) {
     if (range) headers.Range = `bytes=${range[0]}-${range[1]}`;
     let res;
     try {
-      res = await fetch(target, { headers, redirect: "manual", signal: AbortSignal.timeout(45000) });
+      res = await timedFetch(target, { headers, redirect: "manual" });
     } catch (e) {
       throw new Error(`${t("Can't reach the server")}: ${e.message || e}`);
     }

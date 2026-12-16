@@ -126,9 +126,27 @@ const X = {
     "zh-CN": "无法无损保存该歌单，仅支持读取", "zh-TW": "無法完整保留歌單內容，僅供讀取", ja: "元の形式を維持できないため読み取り専用です", ko: "원본을 보존할 수 없어 읽기 전용입니다",
     de: "Diese Wiedergabeliste lässt sich nicht verlustfrei bearbeiten", es: "No se puede editar esta lista sin perder datos", fr: "Impossible de modifier cette playlist sans perte de données", ru: "Нельзя изменить этот плейлист без потери данных",
   },
-  "Can't create the Playlists folder": {
-    "zh-CN": "无法创建 Playlists 文件夹", "zh-TW": "無法建立 Playlists 資料夾", ja: "Playlists フォルダーを作成できません", ko: "Playlists 폴더를 만들 수 없습니다",
-    de: "Ordner Playlists kann nicht erstellt werden", es: "No se puede crear la carpeta Playlists", fr: "Impossible de créer le dossier Playlists", ru: "Не удалось создать папку Playlists",
+  "歌单保存目录": {
+    en: "Playlist folder", "zh-TW": "歌單儲存目錄", ja: "プレイリストの保存先", ko: "재생목록 저장 폴더",
+    de: "Ordner für Wiedergabelisten", es: "Carpeta de listas de reproducción", fr: "Dossier des playlists", ru: "Папка плейлистов",
+  },
+  "相对于 WebDAV 地址，仅用于新建歌单。默认 /Playlists。若根目录不可写，可填 /music/Playlists。父目录必须已存在。": {
+    en: "Relative to the WebDAV address, for new playlists only. Default: /Playlists. If the root is read-only, try /music/Playlists. The parent folder must exist.",
+    "zh-TW": "相對於 WebDAV 位址，僅用於新建歌單。預設 /Playlists。若根目錄無法寫入，可填 /music/Playlists。上層目錄必須已存在。",
+    ja: "WebDAV アドレスからの相対パスです。新規プレイリストのみに使用します。既定は /Playlists。ルートに書き込めない場合は /music/Playlists などを指定してください。親フォルダーは必要です。",
+    ko: "WebDAV 주소 기준이며 새 재생목록에만 사용합니다. 기본값은 /Playlists입니다. 루트가 읽기 전용이면 /music/Playlists를 사용해 보세요. 상위 폴더가 있어야 합니다.",
+    de: "Relativ zur WebDAV-Adresse, nur für neue Wiedergabelisten. Standard: /Playlists. Bei schreibgeschütztem Stammordner z. B. /music/Playlists verwenden. Der übergeordnete Ordner muss existieren.",
+    es: "Ruta relativa a la dirección WebDAV, solo para listas nuevas. Por defecto: /Playlists. Si la raíz es de solo lectura, prueba /music/Playlists. La carpeta superior debe existir.",
+    fr: "Chemin relatif à l’adresse WebDAV, uniquement pour les nouvelles playlists. Par défaut : /Playlists. Si la racine est en lecture seule, essayez /music/Playlists. Le dossier parent doit exister.",
+    ru: "Путь относительно адреса WebDAV, только для новых плейлистов. По умолчанию /Playlists. Если корень доступен только для чтения, попробуйте /music/Playlists. Родительская папка должна существовать.",
+  },
+  "Invalid playlist folder": {
+    "zh-CN": "歌单保存目录无效", "zh-TW": "歌單儲存目錄無效", ja: "プレイリストの保存先が無効です", ko: "재생목록 저장 폴더가 잘못되었습니다",
+    de: "Ungültiger Ordner für Wiedergabelisten", es: "Carpeta de listas no válida", fr: "Dossier de playlists incorrect", ru: "Недопустимая папка плейлистов",
+  },
+  "Can't create the playlist folder": {
+    "zh-CN": "无法创建歌单目录", "zh-TW": "無法建立歌單目錄", ja: "プレイリストのフォルダーを作成できません", ko: "재생목록 폴더를 만들 수 없습니다",
+    de: "Ordner für Wiedergabelisten kann nicht erstellt werden", es: "No se puede crear la carpeta de listas", fr: "Impossible de créer le dossier des playlists", ru: "Не удалось создать папку плейлистов",
   },
   "Can't save the playlist": {
     "zh-CN": "无法保存歌单", "zh-TW": "無法儲存歌單", ja: "プレイリストを保存できません", ko: "재생목록을 저장할 수 없습니다",

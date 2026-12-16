@@ -621,7 +621,7 @@ export async function playlist({ id }) {
 
 function checkSource(c, ix) {
   const current = config();
-  if (idx !== ix || signature(current) !== ix.sig || current.auth !== c.auth) throw conflict();
+  if (idx !== ix || signature(current) !== ix.sig || current.auth !== c.auth || current.playlistFolder !== c.playlistFolder) throw conflict();
 }
 
 async function writePlaylist(c, ix, path, { bytes, entry }, etag) {
@@ -634,21 +634,30 @@ async function writePlaylist(c, ix, path, { bytes, entry }, etag) {
   host.cache.invalidate(["library", "playlist"]);
 }
 
+// The destination is relative to the library, not the server. Never create
+// missing ancestors: on a NAS the first component can be a share name.
+function playlistFolder(value) {
+  const parts = value.replace(/^\/|\/$/g, "").split("/");
+  if (parts.some((p) => !p || skipDirs.test(p) || /[\\:*?"<>|\x00-\x1f\x7f]|%2[ef]|%5c/i.test(p))) {
+    throw new Error(t("Invalid playlist folder"));
+  }
+  return `/${parts.join("/")}`;
+}
+
 export async function createPlaylist({ name }) {
   name = name.trim();
   if (!name || name.startsWith(".") || /[\\/:*?"<>|\x00-\x1f\x7f]/.test(name)) throw new Error(t("Invalid playlist name"));
   const c = config(), ix = load(c);
-  const path = `/Playlists/${name}.m3u8`, id = playlistId(ix, path);
+  const folder = playlistFolder(c.playlistFolder);
+  const path = `${folder}/${name}.m3u8`, id = playlistId(ix, path);
   if (writing.has(id) || ix.playlists[path]) throw new Error(t("Playlist already exists"));
   writing.add(id);
   try {
-    const folder = (await list(c, "/")).find((e) => e.path === "/Playlists");
-    if (!folder) {
-      checkSource(c, ix);
-      await createFolder(c);
-    } else if (!folder.dir || (await list(c, folder.path)).some((e) => e.path === path)) {
-      throw new Error(t("Playlist already exists"));
-    }
+    const existing = (await list(c, dirOf(folder))).find((e) => e.path === folder);
+    if (existing && !existing.dir) throw new Error(t("Invalid playlist folder"));
+    checkSource(c, ix);
+    const items = existing ? await list(c, folder) : await createFolder(c, folder);
+    if (items.some((e) => e.path === path)) throw new Error(t("Playlist already exists"));
     const bytes = new TextEncoder().encode("#EXTM3U\n");
     const { entry } = parsePlaylist(c, path, bytes);
     await writePlaylist(c, ix, path, { bytes, entry }, null);
