@@ -22,6 +22,7 @@
   "{0} songs": "{0} 首",
   "缺词时在线检索并自动保存到 WebDAV": "自動在線上搜尋缺少的歌詞並儲存至 WebDAV",
   "默认关闭。预取也会向 LRCLIB 发送歌名、歌手、专辑和时长。仅在实际播放后在歌曲目录新建 .lrc，需要写权限，不覆盖已有文件。": "預設關閉。預先載入時也會將歌名、歌手、專輯和長度傳送至 LRCLIB。僅在實際播放後於歌曲所在資料夾新增 .lrc，需有寫入權限，不會覆寫現有檔案。",
+  "No synchronized lyrics found": "找不到同步歌詞",
   "Rescan library": "重新掃描曲庫",
   "A scan is already in progress.": "正在掃描曲庫。",
   "Playlist not found": "歌單不存在",

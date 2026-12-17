@@ -22,6 +22,7 @@
   "{0} songs": "{0} titres",
   "缺词时在线检索并自动保存到 WebDAV": "Rechercher les paroles manquantes et les enregistrer sur WebDAV",
   "默认关闭。预取也会向 LRCLIB 发送歌名、歌手、专辑和时长。仅在实际播放后在歌曲目录新建 .lrc，需要写权限，不覆盖已有文件。": "Désactivé par défaut. Le titre, l’artiste, l’album et la durée sont transmis à LRCLIB même lors du préchargement. Seule la lecture crée un fichier .lrc dans le dossier du morceau. Nécessite un accès en écriture, sans écraser de fichier.",
+  "No synchronized lyrics found": "Aucune parole synchronisée trouvée",
   "Rescan library": "Analyser à nouveau la bibliothèque",
   "A scan is already in progress.": "Une analyse est déjà en cours.",
   "Playlist not found": "Playlist introuvable",

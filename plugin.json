@@ -1,7 +1,7 @@
 {
   "id": "yesplaymusic.webdav",
   "name": "WebDAV",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "YesPlayMusic",
   "repository": "https://github.com/qier222/ypm-plugin-webdav",
   "description": "播放 WebDAV 服务器上的音乐（NAS、Nextcloud、OpenList 等）",

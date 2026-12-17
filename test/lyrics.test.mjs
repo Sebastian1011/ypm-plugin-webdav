@@ -45,7 +45,7 @@ test("disabled by default; unrelated playback, scans and missing metadata stay o
   for (const track of [null, { id, source: "local" }, { id, source, name: "wrong" }, { source, id: "/no.flac" }]) {
     await s.p.nowPlaying({ track });
   }
-  await s.lookup("/No artist.flac");
+  await assert.rejects(s.lookup("/No artist.flac"), /No synchronized lyrics found/);
   await s.play("/No artist.flac");
   await s.scan();
   assert.ok(s.invalidations.flat().includes("lyrics"));
@@ -268,13 +268,55 @@ test("an off-site audio redirect stays private; stale permission cancels a delay
   assert.ok(s.calls.every((r) => !r.url.includes("cdn.test") && !r.url.includes("secret")));
 });
 
+test("a miss never resolves as cacheable data; concurrent callers share it until five minutes expire", async (t) => {
+  const s = await setup(t);
+  const clock = Date.now();
+  const now = t.mock.method(Date, "now", () => clock);
+  s.intercept = (r) => external(r) && Response.json([]);
+  await Promise.all([assert.rejects(s.lookup(), /No synchronized lyrics found/),
+    assert.rejects(s.lookup(), /No synchronized lyrics found/), s.play()]);
+  assert.equal(s.online().length, 1);
+  assert.equal(s.writes().length, 0);
+  s.intercept = (r) => external(r) && Response.json([hit]);
+  now.mock.mockImplementation(() => clock + 299999);
+  await assert.rejects(s.lookup(), /No synchronized lyrics found/);
+  assert.equal(s.online().length, 1);
+  now.mock.mockImplementation(() => clock + 300000);
+  const retry = s.lookup();
+  now.mock.restore();
+  assert.deepEqual(await retry, { lrc });
+  assert.equal(s.online().length, 2);
+  assert.equal(s.writes().length, 0);
+});
+
+test("a manual rescan bypasses a recent miss and invalidates old host lyrics", async (t) => {
+  const s = await setup(t);
+  s.intercept = (r) => external(r) && new Response(null, { status: 404 });
+  await assert.rejects(s.lookup(), /No synchronized lyrics found/);
+  s.intercept = (r) => external(r) && Response.json([hit]);
+  s.invalidations.length = 0;
+  await s.scan();
+  assert.ok(s.invalidations.flat().includes("lyrics"));
+  assert.deepEqual(await s.lookup(), { lrc });
+  assert.equal(s.online().length, 2);
+});
+
+test("a failed network request is evicted instead of sharing a five-minute miss", async (t) => {
+  const s = await setup(t);
+  s.intercept = (r) => { if (external(r)) throw new Error("offline"); };
+  await assert.rejects(s.lookup(), /offline/);
+  s.intercept = (r) => external(r) && Response.json([hit]);
+  assert.deepEqual(await s.lookup(), { lrc });
+  assert.equal(s.online().length, 2);
+});
+
 test("service misses, ambiguous versions, empty cues and oversized responses stay unsaved", async (t) => {
   const s = await setup(t);
   for (const body of [null, [hit, hit], [{ ...hit, instrumental: true }], [{ ...hit, trackName: "歌.名 (Live)" }],
     [{ ...hit, syncedLyrics: "[00:10]   " }], [{ ...hit, syncedLyrics: null }], [{ ...hit, syncedLyrics: lrc + "a".repeat(2 << 20) }]]) {
     await s.scan();
     s.intercept = (r) => external(r) && (body ? Response.json(body) : new Response(null, { status: 404 }));
-    assert.deepEqual(await s.lookup(), {});
+    await assert.rejects(s.lookup(), /No synchronized lyrics found/);
     await s.play();
     assert.equal(s.writes().length, 0);
   }
@@ -292,15 +334,87 @@ test("duration uses seconds and mismatched recordings never get saved", async (t
   const s = await setup(t, { [id]: flac });
   for (const duration of [183, 182]) {
     await s.scan();
-    s.intercept = (r) => external(r) && Response.json({ ...hit, duration });
-    assert.deepEqual(await s.lookup(), duration === 183 ? {} : { lrc });
-    const url = new URL(s.online().at(-1).url);
+    const start = s.online().length;
+    s.intercept = (r) => external(r) && Response.json(new URL(r.url).pathname === "/api/search" ? [{ ...hit, duration }] : { ...hit, duration });
+    if (duration === 183) await assert.rejects(s.lookup(), /No synchronized lyrics found/);
+    else assert.deepEqual(await s.lookup(), { lrc });
+    assert.equal(s.online().length - start, duration === 183 ? 2 : 1);
+    const url = new URL(s.online()[start].url);
     assert.equal(url.pathname, "/api/get");
     assert.equal(url.searchParams.get("duration"), "180");
     await s.play();
     assert.equal(s.writes().length, duration === 183 ? 0 : 1);
   }
   assert.deepEqual(s.files.get(id), original);
+});
+
+const bilingual = { title: "晚风 Night-Breeze", artist: "远山", album: "林间[www.example.org]", ms: 258707 };
+const studio = { trackName: "晚风", artistName: "远山乐队", albumName: "林间", duration: 258.7067, syncedLyrics: lrc };
+
+async function mockSearch(t, candidates, first = null) {
+  const { lookupLyrics } = await import(`../lrclib.js?case=${encodeURIComponent(t.name)}`);
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    requests.push(new URL(url));
+    if (requests.length === 1) return first || new Response(null, { status: 404 });
+    return Response.json(candidates);
+  });
+  return { requests, run: (song = bilingual, current = () => true) => lookupLyrics(song, current) };
+}
+
+test("a title search recovers a bilingual title and band suffix without selecting a live recording", async (t) => {
+  const { run, requests } = await mockSearch(t, [
+    { ...studio, albumName: "演唱会现场", duration: 259, syncedLyrics: "[00:01]live" },
+    { ...studio, artistName: "另一支乐队" }, studio, { ...studio, albumName: "其他专辑", duration: 254 },
+  ]);
+  assert.equal(await run(), lrc);
+  assert.deepEqual(requests.map((x) => x.pathname), ["/api/get", "/api/search"]);
+  assert.equal(requests[0].searchParams.get("album_name"), "林间");
+  assert.deepEqual(Object.fromEntries(requests[1].searchParams), { track_name: "晚风" });
+});
+
+test("a band suffix alone can differ when the full bilingual title matches", async (t) => {
+  const { run } = await mockSearch(t, [{ ...studio, trackName: bilingual.title }]);
+  assert.equal(await run(), lrc);
+});
+
+test("a fallback rejects a tie even on the same album", async (t) => {
+  const { run } = await mockSearch(t, [studio, { ...studio, duration: 259.1 }]);
+  assert.equal(await run(), "");
+});
+
+test("the fallback prefers the exact album over a compilation", async (t) => {
+  const full = { ...studio, artistName: bilingual.artist, trackName: bilingual.title };
+  const { run } = await mockSearch(t, [{ ...full, albumName: "精选", syncedLyrics: "[00:01]other" }, full]);
+  assert.equal(await run(), lrc);
+});
+
+for (const [name, song, candidate] of [
+  ["other artist", bilingual, { ...studio, artistName: "另一个人" }],
+  ["wrong album", bilingual, { ...studio, albumName: "林间现场" }],
+  ["no album to corroborate", { ...bilingual, album: "" }, studio],
+  ["live suffix", { ...bilingual, title: "晚风 Live" }, studio],
+  ["remix suffix", { ...bilingual, title: "晚风 (Remix)" }, studio],
+  ["wrong duration", bilingual, { ...studio, duration: 261 }],
+  ["not synchronized", bilingual, { ...studio, syncedLyrics: null }],
+]) {
+  test(`title-only search never accepts ${name}`, async (t) => {
+    const { run, requests } = await mockSearch(t, [candidate]);
+    assert.equal(await run(song), "");
+    assert.equal(requests.length, 2);
+  });
+}
+
+test("a service failure is not a miss and cannot trigger a second request", async (t) => {
+  const { run, requests } = await mockSearch(t, [studio], new Response(null, { status: 503 }));
+  await assert.rejects(run(), /503/);
+  assert.equal(requests.length, 1);
+});
+
+test("turning lookup off after the first request cancels the broader search", async (t) => {
+  const { run, requests } = await mockSearch(t, [studio]);
+  await assert.rejects(run(bilingual, () => requests.length === 0), /deferred/);
+  assert.equal(requests.length, 1);
 });
 
 test("lookup timeout cancels the fetch and releases its timer", async (t) => {

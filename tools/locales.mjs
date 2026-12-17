@@ -122,6 +122,10 @@ const X = {
     fr: "Désactivé par défaut. Le titre, l’artiste, l’album et la durée sont transmis à LRCLIB même lors du préchargement. Seule la lecture crée un fichier .lrc dans le dossier du morceau. Nécessite un accès en écriture, sans écraser de fichier.",
     ru: "По умолчанию выключено. Название, исполнитель, альбом и длительность передаются в LRCLIB даже при предзагрузке. Новый файл .lrc создаётся рядом с песней только при воспроизведении. Нужны права на запись. Существующие файлы не перезаписываются.",
   },
+  "No synchronized lyrics found": {
+    "zh-CN": "未找到同步歌词", "zh-TW": "找不到同步歌詞", ja: "同期歌詞が見つかりません", ko: "동기화된 가사를 찾을 수 없습니다",
+    de: "Kein synchronisierter Liedtext gefunden", es: "No se encontró la letra sincronizada", fr: "Aucune parole synchronisée trouvée", ru: "Синхронизированный текст не найден",
+  },
   "Rescan library": {
     "zh-CN": "重新扫描曲库", "zh-TW": "重新掃描曲庫", ja: "ライブラリを再スキャン", ko: "라이브러리 다시 스캔",
     de: "Mediathek erneut durchsuchen", es: "Volver a escanear la biblioteca", fr: "Analyser à nouveau la bibliothèque", ru: "Сканировать медиатеку заново",

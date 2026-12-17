@@ -374,7 +374,10 @@ async function runScan(c, s) {
   ix.scanned = Date.now();
   save(ix);
   const refresh = ["library", "playlist"];
-  if (s.manual && autoLyrics()) refresh.push("lyrics");
+  if (s.manual && autoLyrics()) {
+    recentLyrics.clear();
+    refresh.push("lyrics");
+  }
   host.cache.invalidate(refresh);
 }
 
@@ -791,7 +794,11 @@ function lyricRequest(id) {
 }
 
 export async function lyrics({ id }) {
-  return (await lyricRequest(id).result).lyrics;
+  const { lyrics } = await lyricRequest(id).result;
+  // The host persists every successful response, even {}. Reject only here
+  // so prefetch and nowPlaying can still share a short-lived in-memory miss.
+  if (autoLyrics() && !lyrics.lrc) throw new Error(t("No synchronized lyrics found"));
+  return lyrics;
 }
 
 // lyrics() is also called for queue prefetches. Only this event authorizes a

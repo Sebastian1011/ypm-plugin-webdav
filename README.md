@@ -36,9 +36,11 @@ Official WebDAV music source plugin for [YesPlayMusic](https://github.com/qier22
 Enable **Look up missing lyrics and save them to WebDAV** in plugin settings (off by default). Review the new `lrclib.net` network permission when updating.
 
 - The plugin checks a matching `.lrc` first, then embedded timed lyrics. If neither is usable it queries [LRCLIB](https://lrclib.net/) with the title, artist, album and duration, which may be inferred from file and folder names. Queue prefetch can send this metadata too, but never the WebDAV address, path, credentials or audio.
+- With a known duration, the plugin removes bracketed website suffixes from album names and tries an exact lookup first. On a miss, it searches once by title and checks the artist and duration locally. A missing English subtitle or a Chinese band suffix variant is accepted only with a matching album and a duration within two seconds. Unresolved ties are skipped.
 - Only actual playback can create a file: for `Music/Song.flac` the only target is `Music/Song.lrc` (UTF-8). Skipped prefetches never write. Missing titles or artists, ambiguous versions and plain text alone do not qualify.
 - Saving requires write access and a server that enforces `If-None-Match: *`. Audio and existing lyrics are never edited. Matches can still display on read-only shares, if multiple audio formats share a name, or if safe creation cannot be confirmed. Leave the option off on servers that ignore conditional requests.
-- To refresh cached lyrics, manually rescan the library and switch away from the track and back.
+- With lookup enabled, misses stay in plugin memory for at most five minutes. The next load after expiry retries the lookup; there is no polling. Network failures aren't cached, and rate limits are respected. “No synchronized lyrics found” in diagnostics doesn't affect playback.
+- After upgrading, right-click a WebDAV track and choose **Rescan library**. Once the scan finishes, switch away from the track and back to clear any misses cached by older versions.
 
 ### Playlists
 
