@@ -20,6 +20,8 @@
   "Wrong user name or password": "Falscher Benutzername oder falsches Passwort",
   "{0} songs are named after their files": "{0} Titel werden nach ihrem Dateinamen benannt",
   "{0} songs": "{0} Titel",
+  "缺词时在线检索并自动保存到 WebDAV": "Fehlende Liedtexte online suchen und auf WebDAV speichern",
+  "默认关闭。预取也会向 LRCLIB 发送歌名、歌手、专辑和时长。仅在实际播放后在歌曲目录新建 .lrc，需要写权限，不覆盖已有文件。": "Standardmäßig aus. Auch beim Vorladen gehen Titel, Interpret, Album und Dauer an LRCLIB. Erst bei der Wiedergabe wird im selben Ordner eine neue .lrc-Datei erstellt. Schreibzugriff erforderlich. Bestehende Dateien werden nicht überschrieben.",
   "Rescan library": "Mediathek erneut durchsuchen",
   "A scan is already in progress.": "Die Suche läuft bereits.",
   "Playlist not found": "Wiedergabeliste nicht gefunden",

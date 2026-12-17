@@ -102,6 +102,26 @@ const L = {
 
 // Strings added later, by language.
 const X = {
+  "缺词时在线检索并自动保存到 WebDAV": {
+    en: "Look up missing lyrics and save them to WebDAV",
+    "zh-TW": "自動在線上搜尋缺少的歌詞並儲存至 WebDAV",
+    ja: "不足している歌詞をオンラインで検索して WebDAV に自動保存",
+    ko: "없는 가사를 온라인에서 검색해 WebDAV에 자동 저장",
+    de: "Fehlende Liedtexte online suchen und auf WebDAV speichern",
+    es: "Buscar letras que falten y guardarlas en WebDAV",
+    fr: "Rechercher les paroles manquantes et les enregistrer sur WebDAV",
+    ru: "Искать недостающие тексты песен и сохранять их на WebDAV",
+  },
+  "默认关闭。预取也会向 LRCLIB 发送歌名、歌手、专辑和时长。仅在实际播放后在歌曲目录新建 .lrc，需要写权限，不覆盖已有文件。": {
+    en: "Off by default. Title, artist, album and duration are sent to LRCLIB even during prefetch. Only playback creates a new .lrc beside the song. Requires write access. No existing file is replaced.",
+    "zh-TW": "預設關閉。預先載入時也會將歌名、歌手、專輯和長度傳送至 LRCLIB。僅在實際播放後於歌曲所在資料夾新增 .lrc，需有寫入權限，不會覆寫現有檔案。",
+    ja: "初期設定ではオフです。先読み時にも曲名、アーティスト、アルバム、再生時間を LRCLIB に送信します。実際に再生した曲と同じフォルダーにのみ .lrc を新規作成します。書き込み権限が必要です。既存のファイルは上書きしません。",
+    ko: "기본적으로 꺼져 있습니다. 미리 불러올 때도 제목, 아티스트, 앨범, 재생 시간을 LRCLIB에 보냅니다. 실제 재생을 시작한 곡의 폴더에만 새 .lrc 파일을 만듭니다. 쓰기 권한이 필요하며 기존 파일은 덮어쓰지 않습니다.",
+    de: "Standardmäßig aus. Auch beim Vorladen gehen Titel, Interpret, Album und Dauer an LRCLIB. Erst bei der Wiedergabe wird im selben Ordner eine neue .lrc-Datei erstellt. Schreibzugriff erforderlich. Bestehende Dateien werden nicht überschrieben.",
+    es: "Desactivado por defecto. El título, artista, álbum y duración se envían a LRCLIB incluso durante la precarga. Solo al reproducir se crea un .lrc en la carpeta de la canción. Requiere permiso de escritura y no sobrescribe archivos.",
+    fr: "Désactivé par défaut. Le titre, l’artiste, l’album et la durée sont transmis à LRCLIB même lors du préchargement. Seule la lecture crée un fichier .lrc dans le dossier du morceau. Nécessite un accès en écriture, sans écraser de fichier.",
+    ru: "По умолчанию выключено. Название, исполнитель, альбом и длительность передаются в LRCLIB даже при предзагрузке. Новый файл .lrc создаётся рядом с песней только при воспроизведении. Нужны права на запись. Существующие файлы не перезаписываются.",
+  },
   "Rescan library": {
     "zh-CN": "重新扫描曲库", "zh-TW": "重新掃描曲庫", ja: "ライブラリを再スキャン", ko: "라이브러리 다시 스캔",
     de: "Mediathek erneut durchsuchen", es: "Volver a escanear la biblioteca", fr: "Analyser à nouveau la bibliothèque", ru: "Сканировать медиатеку заново",

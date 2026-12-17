@@ -20,7 +20,7 @@ Official WebDAV music source plugin for [YesPlayMusic](https://github.com/qier22
 
 - Use `http://server:5244/dav`, optionally followed by the music folder, e.g. `http://server:5244/dav/drive/Music`.
 - The account needs the "WebDAV read" permission.
-- Cloud drive storages default to the "302 redirect" WebDAV policy, which sends files to the drive's own links. The plugin may only talk to your server, so it can't read those files' tags and names them after their folders and files (playback still works). For full tags, covers and lyrics, set the storage's WebDAV policy to "Native proxy" then press "Test Connection" in Settings → Plugins → WebDAV to scan again. Audio then streams through the OpenList server.
+- Cloud drive storages default to the "302 redirect" WebDAV policy, which sends files to the drive's own links. The plugin only reads music from your server, so it can't read those files' tags and names them after their folders and files (playback still works). For full tags, covers and lyrics, set the storage's WebDAV policy to "Native proxy" then press "Test Connection" in Settings → Plugins → WebDAV to scan again. Audio then streams through the OpenList server.
 
 ## Features
 
@@ -31,13 +31,22 @@ Official WebDAV music source plugin for [YesPlayMusic](https://github.com/qier22
 - Library, search, album, artist and playlist pages
 - Skips folders starting with `.` and Synology's `@eaDir`, `#recycle` and the like
 
+### Automatic lyrics
+
+Enable **Look up missing lyrics and save them to WebDAV** in plugin settings (off by default). Review the new `lrclib.net` network permission when updating.
+
+- The plugin checks a matching `.lrc` first, then embedded timed lyrics. If neither is usable it queries [LRCLIB](https://lrclib.net/) with the title, artist, album and duration, which may be inferred from file and folder names. Queue prefetch can send this metadata too, but never the WebDAV address, path, credentials or audio.
+- Only actual playback can create a file: for `Music/Song.flac` the only target is `Music/Song.lrc` (UTF-8). Skipped prefetches never write. Missing titles or artists, ambiguous versions and plain text alone do not qualify.
+- Saving requires write access and a server that enforces `If-None-Match: *`. Audio and existing lyrics are never edited. Matches can still display on read-only shares, if multiple audio formats share a name, or if safe creation cannot be confirmed. Leave the option off on servers that ignore conditional requests.
+- To refresh cached lyrics, manually rescan the library and switch away from the track and back.
+
 ### Playlists
 
 Open `.m3u`, `.m3u8`, `.pls` and `.xspf` files (up to 2 MiB) in **Library → Playlists** or search by filename. Playlists preserve order and duplicates. Only indexed tracks play; the plugin never fetches external links from a playlist. For a library at `https://nas/dav/music`, entries `../Album/Song.flac`, `/Album/Song.flac` and `https://nas/dav/music/Album/Song.flac` in `Playlists/Commute.m3u8` all refer to the same track. Paths must match exactly; the plugin doesn't guess drive or NAS prefixes.
 
 - Right-click a WebDAV track → **Add to playlist** to create `Name.m3u8` or add it to an existing playlist. Creating and adding the first song are separate operations; a failed addition can leave an empty playlist.
 - **Playlist folder** in plugin settings is relative to the WebDAV address. Leave it blank for `/Playlists`. If the NAS root is read-only (HTTP 405 on folder creation), use `/music/Playlists` for `https://nas` or leave it blank for `https://nas/music`. The parent must exist. The plugin only creates the last folder and won't overwrite an existing file. This setting doesn't change the library root or move existing playlists.
-- Remove tracks or drag to reorder on the playlist page. Removing a repeated song asks before removing all occurrences. This never deletes audio files. Editing requires WebDAV write access; scanning, testing the connection and playback don't write to the server.
+- Remove tracks or drag to reorder on the playlist page. Removing a repeated song asks before removing all occurrences. This never deletes audio files. Editing requires WebDAV write access. Scans and connection tests never write to the server. Playback only writes if automatic lyrics are enabled.
 - Edits keep the original format, unmatched entries and metadata. Files that can't be safely rewritten (e.g. non-UTF-8, HLS or unsupported extensions) are read-only. The plugin rereads before editing and uses conditional writes with strong ETags. Without one, content comparison cannot prevent a concurrent edit between the check and the write. On conflict, rescan and reopen the playlist before editing.
 
 ### Refreshing the library

@@ -11,7 +11,8 @@
 // "302 redirect" WebDAV policy for cloud drives) can still be played, but the
 // plugin may not read them, so they are named after their path.
 
-import { config, list, locate, readFile, Reader, Redirected, conflict, createFolder, putPlaylist, readDocument, strongTag } from "./dav.js";
+import { config, list, locate, readFile, Reader, Redirected, conflict, createFolder, putPlaylist, readDocument, strongTag, createLyrics, lyricPath } from "./dav.js";
+import { lookupLyrics, usableLyrics } from "./lrclib.js";
 import { parsePlaylist, playlistLimit, playlistPaths, playlistTypes, rewrite } from "./playlists.js";
 import { readTags, decodeText } from "./tags.js";
 
@@ -45,6 +46,7 @@ function load(c) {
   if (idx && idx.sig === sig) return idx;
   idx = null;
   view = null;
+  recentLyrics.clear();
   displayedOrders.clear();
   try {
     const text = host.files.readText("index.json");
@@ -199,7 +201,7 @@ let startedThisRun = false;
 function startScan(c, manual = false) {
   if (scan && scan.ix === idx) return scan.promise;
   startedThisRun = true;
-  const s = { ix: idx, listed: false, done: 0, total: 0, found: 0, manual, written: new Set() };
+  const s = { ix: idx, listed: false, done: 0, total: 0, found: 0, manual, written: new Set(), lyricsWritten: new Set() };
   scan = s;
   s.promise = runScan(c, s)
     .then(() => {
@@ -268,7 +270,7 @@ async function runScan(c, s) {
   const todo = [], lists = [];
   const covers = {}; // dir → image entry
   for (const [d, items] of dirs) {
-    const names = new Set(items.filter((e) => !e.dir).map((e) => e.name.toLowerCase()));
+    const names = new Map(items.filter((e) => !e.dir).map((e) => [e.name.toLowerCase(), e.name]));
     for (const e of items) {
       if (e.dir) continue;
       const ext = extOf(e.name);
@@ -282,14 +284,18 @@ async function runScan(c, s) {
       if (!audioTypes[ext]) continue;
       const base = stem(e.name).toLowerCase();
       const was = old[e.path];
-      const lrc = names.has(`${base}.lrc`) ? 1 : 0, tr = names.has(`${base}.trans.lrc`) ? 1 : 0;
-      if (was && was.s === e.size && was.m === e.modified && was.r !== 3 && !(s.manual && was.r === 2)) {
+      // Keep the server's spelling on case-sensitive shares. A save may have
+      // finished after this scan obtained its listing.
+      const lrc = s.lyricsWritten.has(e.path) ? 1 : names.get(`${base}.lrc`) || 0;
+      const tr = names.get(`${base}.trans.lrc`) || 0;
+      if (was && was.s === e.size && was.m === e.modified && (!was.etag || was.etag === e.etag) && was.r !== 3 && !(s.manual && was.r === 2)) {
         files[e.path] = { ...was, l: lrc, tr };
       } else {
         const [artist, title] = fromFilename(e.name);
         files[e.path] = { s: e.size, m: e.modified, t: title, a: artist ? [artist] : [], al: "", aa: "", y: 0, d: 0, n: 0, ms: 0, l: lrc, tr, r: 0, pic: "", at: isoDate(e.modified) };
         todo.push(e.path);
       }
+      files[e.path].etag = e.etag;
     }
   }
   for (const d of failed) {
@@ -367,7 +373,9 @@ async function runScan(c, s) {
   for (const key of Object.keys(ix.covers)) if (key.startsWith("tag:") && !used.has(key)) removeCover(ix, key);
   ix.scanned = Date.now();
   save(ix);
-  host.cache.invalidate(["library", "playlist"]);
+  const refresh = ["library", "playlist"];
+  if (s.manual && autoLyrics()) refresh.push("lyrics");
+  host.cache.invalidate(refresh);
 }
 
 async function scanPlaylists(c, s, lists, failed) {
@@ -730,27 +738,90 @@ export async function stream({ id }) {
 
 const timed = /\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/;
 
-export async function lyrics({ id }) {
-  const c = config();
-  const e = load(c).files[id];
+const autoLyrics = () => host.setting("autoLyrics") === "true";
+const recentLyrics = new Map();
+
+async function resolveLyrics(c, id, e, current) {
   const base = id.replace(/\.[^./]+$/, "");
-  const text = async (p) => {
+  const text = async (name, ext) => {
+    const path = typeof name === "string" ? id.slice(0, id.lastIndexOf("/") + 1) + name : base + ext;
     try {
-      return decodeText(await readFile(c, p, 2 << 20));
-    } catch {
+      return decodeText(await readFile(c, path, 2 << 20));
+    } catch (error) {
+      if (current && ext === ".lrc" && !(error instanceof Redirected)) throw error;
       return "";
     }
   };
   if (!e || e.l) {
-    const lrc = await text(`${base}.lrc`);
-    if (lrc) return { lrc, translation: e?.tr ? await text(`${base}.trans.lrc`) : "" };
+    const lrc = await text(e?.l, ".lrc");
+    if (current ? usableLyrics(lrc) : lrc) {
+      return { lyrics: { lrc, translation: e?.tr ? await text(e.tr, ".trans.lrc") : "" } };
+    }
   }
-  // Lyrics inside the tags; plain text without times doesn't count.
   try {
     const tags = await readTags(new Reader(c, id, e?.s || 0), extOf(id), { lyrics: true });
-    if (tags.lyrics && timed.test(tags.lyrics)) return { lrc: tags.lyrics };
-  } catch {}
-  return {};
+    if (current ? usableLyrics(tags.lyrics) : timed.test(tags.lyrics)) return { lyrics: { lrc: tags.lyrics } };
+  } catch (error) {
+    if (current && !(error instanceof Redirected)) throw error;
+  }
+  if (!current) return { lyrics: {} };
+  const lrc = await lookupLyrics({ title: e.t, artist: e.a.join(", "), album: e.al, ms: e.ms }, current);
+  return lrc ? { lyrics: { lrc }, online: true } : { lyrics: {} };
+}
+
+function lyricRequest(id) {
+  const c = config(), ix = load(c), e = ix.files[id];
+  if (!autoLyrics() || !e || ![1, 2].includes(e.r)) return { result: resolveLyrics(c, id, e) };
+  const current = () => {
+    if (!autoLyrics() || idx !== ix) return false;
+    const saved = config(), file = ix.files[id];
+    return signature(saved) === ix.sig && saved.auth === c.auth && file &&
+      file.s === e.s && file.m === e.m && file.etag === e.etag;
+  };
+  // A rescan replaces the entry object, so new requests never reuse results
+  // from an earlier scan. A PUT already sent can still finish for this version.
+  const cached = recentLyrics.get(e);
+  if (cached && cached.until > Date.now() && cached.current()) return cached;
+  const result = resolveLyrics(c, id, e, current);
+  const job = { c, ix, e, current, result, until: Date.now() + 5 * 60e3 };
+  recentLyrics.set(e, job);
+  if (recentLyrics.size > 8) recentLyrics.delete(recentLyrics.keys().next().value);
+  result.catch(() => { if (recentLyrics.get(e) === job) recentLyrics.delete(e); });
+  return job;
+}
+
+export async function lyrics({ id }) {
+  return (await lyricRequest(id).result).lyrics;
+}
+
+// lyrics() is also called for queue prefetches. Only this event authorizes a
+// save, including when the host plays a track from its own lyrics cache.
+export async function nowPlaying({ track }) {
+  if (track?.source !== "yesplaymusic.webdav" || !autoLyrics()) return;
+  const id = track.id;
+  if (typeof id !== "string") return;
+  const path = lyricPath(id).normalize().toLowerCase();
+  if (!path || writing.has(path)) return;
+  const entry = load(config()).files[id];
+  if (!entry || entry.l || ![1, 2].includes(entry.r) || track.name !== entry.t ||
+      (track.duration || 0) !== entry.ms || (track.album?.name || "") !== entry.al ||
+      track.artists?.map((a) => a.name).join(", ") !== entry.a.join(", ")) return;
+  writing.add(path);
+  try {
+    const { c, ix, e, current, result } = lyricRequest(id);
+    const match = await result;
+    if (!match.online || !current()) return;
+    const writable = () => current() && ix.files[id] === e && !e.l;
+    if (!await createLyrics(c, id, e, match.lyrics.lrc, writable) || !current()) return;
+    ix.files[id].l ||= 1;
+    recentLyrics.delete(ix.files[id]);
+    if (scan?.ix === ix) scan.lyricsWritten.add(id);
+    save(ix);
+  } catch {
+    // Optional save: never retry an uncertain PUT or interrupt playback.
+  } finally {
+    writing.delete(path);
+  }
 }
 
 

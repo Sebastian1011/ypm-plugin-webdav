@@ -3,6 +3,8 @@
 // Paths inside the plugin are decoded and relative to the address in the
 // settings, always starting with "/": "/Artist/Album/01 Song.flac".
 
+import { audioTypes, baseOf, dirOf, extOf, stem } from "./util.js";
+
 const t = (s) => host.t(s);
 
 export function fail(code, message) {
@@ -104,7 +106,7 @@ function checkAuth(c, res) {
 
 // The host implements AbortSignal.timeout with a timer that survives a fast
 // response. Release it ourselves instead of exhausting the 1,000-timer limit.
-async function timedFetch(url, { timeout = 45000, ...init }) {
+export async function timedFetch(url, { timeout = 45000, ...init }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
@@ -135,18 +137,18 @@ const propfindBody =
   "<d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/>" +
   "</d:prop></d:propfind>";
 
-function propfind(c, dirPath, depth) {
+function propfind(c, dirPath, depth, redirect = "follow") {
   return request(c, dirPath, {
-    method: "PROPFIND",
+    method: "PROPFIND", redirect,
     headers: { Depth: String(depth), "Content-Type": "application/xml; charset=utf-8" },
     body: propfindBody,
   });
 }
 
 // Lists a folder: [{ path, name, dir, size, modified }], without the folder itself.
-export async function list(c, path, depth = 1) {
+export async function list(c, path, depth = 1, redirect = "follow") {
   const dirPath = path.endsWith("/") ? path : `${path}/`;
-  const res = await propfind(c, dirPath, depth);
+  const res = await propfind(c, dirPath, depth, redirect);
   if (res.status === 404) {
     if (path === "/") throw fail("setup", t("The WebDAV address points to a folder that doesn't exist"));
     throw new Error(`${t("Folder not found")}: ${path}`);
@@ -260,6 +262,41 @@ export async function readDocument(c, path, limit) {
   const r = await ranged(c, path, null);
   if (!r.whole || r.bytes.length > limit) throw new Error("incomplete or oversized file");
   return r;
+}
+
+// Derive the only allowed write target from a decoded, library-relative audio
+// path. Reject ambiguous encodings even on servers that decode paths twice.
+export function lyricPath(audio) {
+  if (!audio.startsWith("/") || !Object.hasOwn(audioTypes, extOf(audio))) return "";
+  const parts = audio.slice(1).split("/");
+  if (parts.some((p) => !p || /[\\:\x00-\x1f\x7f]|%[\da-f]{2}|[. ]$/i.test(p))) return "";
+  const name = stem(baseOf(audio));
+  if (!name || /[. ]$|\.trans$/i.test(name)) return "";
+  return `${audio.slice(0, audio.lastIndexOf("."))}.lrc`;
+}
+
+// Lyrics have no update path. Check for case variants and shared sidecars
+// first, then let the server protect against concurrent creation.
+export async function createLyrics(c, audio, entry, text, current) {
+  const target = lyricPath(audio);
+  if (!target || target === audio || dirOf(target) !== dirOf(audio) || !current()) return false;
+  const items = await list(c, dirOf(audio), 1, "manual");
+  const file = items.find((x) => x.path === audio && !x.dir);
+  if (!file || file.size !== entry.s || file.modified !== entry.m || !entry.m ||
+      (entry.etag && file.etag !== entry.etag)) return false;
+  const name = baseOf(target).normalize().toLowerCase();
+  for (const item of items) {
+    const other = item.name.normalize().toLowerCase();
+    if (other === name) return false;
+    if (item.path !== audio && Object.hasOwn(audioTypes, extOf(other)) && `${stem(other)}.lrc` === name) return false;
+  }
+  if (!current()) return false;
+  const res = await request(c, target, {
+    method: "PUT", redirect: "manual", timeout: 10000,
+    headers: { "If-None-Match": "*", "Content-Type": "text/plain; charset=utf-8" },
+    body: new TextEncoder().encode(text),
+  });
+  return res.status === 201;
 }
 
 export function conflict() {

@@ -4,6 +4,8 @@
   "可以直接写到音乐所在的文件夹，例如 http://192.168.1.2:5005/music。OpenList / AList 填 http://服务器:5244/dav。使用已保存的地址、用户名和密码点击「测试连接」，也会在后台重新扫描曲库。": "You can point it straight at your music folder, e.g. http://192.168.1.2:5005/music. For OpenList / AList use http://server:5244/dav. With the saved address, username and password, Test Connection also rescans the library in the background.",
   "用户名": "Username",
   "密码": "Password",
+  "缺词时在线检索并自动保存到 WebDAV": "Look up missing lyrics and save them to WebDAV",
+  "默认关闭。预取也会向 LRCLIB 发送歌名、歌手、专辑和时长。仅在实际播放后在歌曲目录新建 .lrc，需要写权限，不覆盖已有文件。": "Off by default. Title, artist, album and duration are sent to LRCLIB even during prefetch. Only playback creates a new .lrc beside the song. Requires write access. No existing file is replaced.",
   "歌单保存目录": "Playlist folder",
   "相对于 WebDAV 地址，仅用于新建歌单。默认 /Playlists。若根目录不可写，可填 /music/Playlists。父目录必须已存在。": "Relative to the WebDAV address, for new playlists only. Default: /Playlists. If the root is read-only, try /music/Playlists. The parent folder must exist."
 }
